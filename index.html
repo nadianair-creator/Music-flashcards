@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Flashcards</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --ink: #1a1410;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --accent: #b5451b;
+    --accent-light: #d4612b;
+    --muted: #8a7f72;
+    --card-w: 560px;
+    --card-h: 340px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      transparent,
+      transparent 27px,
+      rgba(180,160,130,0.18) 27px,
+      rgba(180,160,130,0.18) 28px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; bottom: 0;
+    left: 72px;
+    width: 1px;
+    background: rgba(181,69,27,0.25);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+  }
+
+  header {
+    margin-bottom: 2.5rem;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 1rem;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.1rem;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  header h1 em {
+    color: var(--accent);
+    font-style: italic;
+  }
+  header p {
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 0.4rem;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    margin-bottom: 1.6rem;
+  }
+
+  select {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    background: transparent;
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    padding: 0.45rem 2rem 0.45rem 0.7rem;
+    border-radius: 0;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%231a1410'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    transition: border-color 0.15s;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+
+  .mode-toggle {
+    display: flex;
+    border: 1.5px solid var(--ink);
+    overflow: hidden;
+  }
+  .mode-toggle button {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.45rem 0.9rem;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .mode-toggle button.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .mode-toggle button:not(.active):hover {
+    background: var(--cream);
+  }
+
+  .card-counter {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .card-scene {
+    width: 100%;
+    height: var(--card-h);
+    perspective: 1200px;
+    margin-bottom: 1.5rem;
+    cursor: pointer;
+  }
+
+  .card {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+    will-change: transform;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .card-face.back {
+    transform: rotateY(180deg);
+    background: var(--cream);
+  }
+
+  .card-face::before,
+  .card-face::after {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    border-color: var(--accent);
+    border-style: solid;
+    opacity: 0.5;
+  }
+  .card-face::before { top: 10px; left: 10px; border-width: 1.5px 0 0 1.5px; }
+  .card-face::after  { bottom: 10px; right: 10px; border-width: 0 1.5px 1.5px 0; }
+
+  .card-label {
+    position: absolute;
+    top: 0.65rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .card-term {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.5rem, 4vw, 2.4rem);
+    text-align: center;
+    line-height: 1.15;
+    max-width: 90%;
+  }
+
+  .card-definition {
+    font-size: clamp(0.85rem, 2vw, 1.05rem);
+    text-align: center;
+    line-height: 1.65;
+    max-width: 85%;
+    color: #3a2f25;
+  }
+
+  .flip-hint {
+    position: absolute;
+    bottom: 0.7rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    opacity: 0.7;
+    transition: opacity 0.2s;
+  }
+  .card-scene:hover .flip-hint { opacity: 1; }
+
+  .nav-row {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.5rem 1.1rem;
+    border: 1.5px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, transform 0.1s;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  .btn:hover   { background: var(--ink); color: var(--paper); }
+  .btn:active  { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--ink); }
+
+  .btn.accent-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 2px 2px 0 #7a2c0e;
+  }
+  .btn.accent-btn:hover { background: var(--accent-light); border-color: var(--accent-light); }
+
+  .ml-auto { margin-left: auto; }
+
+  .quiz-area { display: none; }
+  .quiz-area.active { display: block; }
+  .study-area { display: block; }
+  .study-area.hidden { display: none; }
+
+  .quiz-question {
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    padding: 2rem;
+    margin-bottom: 1rem;
+    box-shadow: 4px 4px 0 var(--ink);
+    min-height: 130px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .quiz-question p {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.2rem, 3vw, 1.8rem);
+    text-align: center;
+  }
+
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .quiz-option {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    text-align: left;
+    padding: 0.8rem 1rem;
+    border: 1.5px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    box-shadow: 2px 2px 0 var(--ink);
+    line-height: 1.4;
+  }
+  .quiz-option:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .quiz-option.correct { background: #2d5a27; border-color: #2d5a27; color: #fff; box-shadow: 2px 2px 0 #1a3518; }
+  .quiz-option.wrong   { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 2px 2px 0 #7a2c0e; }
+  .quiz-option:disabled { cursor: default; }
+
+  .quiz-feedback {
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    height: 1.4rem;
+    color: var(--muted);
+  }
+  .quiz-feedback.correct { color: #2d5a27; }
+  .quiz-feedback.wrong   { color: var(--accent); }
+
+  .quiz-score {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-align: right;
+    margin-bottom: 0.5rem;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 3px;
+    background: var(--cream);
+    border: 1px solid rgba(26,20,16,0.2);
+    margin-bottom: 1.8rem;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  .completed-banner {
+    display: none;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 2.5rem;
+    text-align: center;
+  }
+  .completed-banner.show { display: block; }
+  .completed-banner h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    margin-bottom: 0.5rem;
+  }
+  .completed-banner p { font-size: 0.85rem; color: var(--muted); margin-bottom: 1.5rem; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .card-enter { animation: slideIn 0.3s ease forwards; }
+
+  .shortcuts {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .shortcut-chip {
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid rgba(138,127,114,0.4);
+    padding: 0.2rem 0.5rem;
+  }
+  kbd {
+    font-family: 'DM Mono', monospace;
+    background: var(--cream);
+    border: 1px solid rgba(138,127,114,0.5);
+    padding: 0 0.3rem;
+    font-size: 0.68rem;
+    margin-right: 0.25rem;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <header>
+    <h1>Music <em>Flashcards</em></h1>
+    <p>Interactive study tool · Clarinet &amp; Music Theory</p>
+  </header>
+
+  <div class="controls">
+    <select id="deckSelect" title="Choose a deck"></select>
+
+    <div class="mode-toggle" role="group" aria-label="Study mode">
+      <button id="btnStudy" class="active" onclick="setMode('study')">Study</button>
+      <button id="btnQuiz" onclick="setMode('quiz')">Quiz</button>
+    </div>
+
+    <span class="card-counter" id="counter">Card 1 of 10</span>
+  </div>
+
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <!-- STUDY AREA -->
+  <div class="study-area" id="studyArea">
+    <div class="card-scene" id="cardScene" onclick="flipCard()" title="Click to flip" role="button" aria-label="Flashcard, click to flip">
+      <div class="card" id="card">
+        <div class="card-face front">
+          <span class="card-label">Term</span>
+          <p class="card-term" id="cardFront">—</p>
+          <span class="flip-hint">Click to reveal →</span>
+        </div>
+        <div class="card-face back">
+          <span class="card-label">Definition</span>
+          <p class="card-definition" id="cardBack">—</p>
+          <span class="flip-hint">Click to hide ←</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn" onclick="prevCard()">← Prev</button>
+      <button class="btn" onclick="nextCard()">Next →</button>
+      <button class="btn" onclick="shuffleDeck()">⇌ Shuffle</button>
+      <button class="btn accent-btn ml-auto" onclick="resetDeck()">↺ Restart</button>
+    </div>
+  </div>
+
+  <!-- QUIZ AREA -->
+  <div class="quiz-area" id="quizArea">
+    <div class="quiz-score" id="quizScore">Score: 0 / 0</div>
+
+    <div class="quiz-question" id="quizQuestion">
+      <p id="quizQuestionText">—</p>
+    </div>
+
+    <div class="quiz-options" id="quizOptions"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+
+    <div class="nav-row" style="margin-top:1rem">
+      <button class="btn" id="btnQuizNext" onclick="nextQuizCard()" disabled>Next →</button>
+      <button class="btn accent-btn ml-auto" onclick="resetQuiz()">↺ Restart Quiz</button>
+    </div>
+
+    <div class="completed-banner" id="quizComplete">
+      <h2>Deck Complete ✓</h2>
+      <p id="quizCompleteMsg">You answered — questions.</p>
+      <button class="btn accent-btn" onclick="resetQuiz()">Try Again</button>
+    </div>
+  </div>
+
+  <div class="shortcuts" id="keyboardHints">
+    <span class="shortcut-chip"><kbd>Space</kbd> Flip</span>
+    <span class="shortcut-chip"><kbd>→</kbd> Next</span>
+    <span class="shortcut-chip"><kbd>←</kbd> Prev</span>
+    <span class="shortcut-chip"><kbd>S</kbd> Shuffle</span>
+  </div>
+
+</div>
+
+<script>
+const DECKS = {
+  "Clarinet Parts": [
+    { term: "Mouthpiece",    def: "The top part of the clarinet that holds the reed; the player blows air through it to produce sound." },
+    { term: "Reed",          def: "A thin piece of cane attached to the mouthpiece that vibrates when air passes over it, creating the clarinet's sound." },
+    { term: "Ligature",      def: "A metal or leather clamp that secures the reed firmly to the mouthpiece." },
+    { term: "Barrel",        def: "A short cylindrical joint connecting the mouthpiece to the upper joint; used to tune the instrument by adjusting its length." },
+    { term: "Upper Joint",   def: "The upper section of the clarinet body containing the left-hand toneholes and keys." },
+    { term: "Lower Joint",   def: "The lower section of the clarinet body containing the right-hand toneholes and keys." },
+    { term: "Register Key",  def: "A key on the back of the upper joint operated by the left thumb; pressing it raises the pitch by a twelfth." },
+    { term: "Thumb Rest",    def: "A small ledge on the back of the lower joint where the right thumb rests to support the instrument's weight." },
+    { term: "Toneholes",     def: "The holes along the body of the clarinet that are covered or uncovered by fingers and keys to change pitch." },
+    { term: "Bell",          def: "The flared, open end of the clarinet at the bottom that projects the sound outward." },
+  ],
+  "Music Notation & Symbols": [
+    { term: "Staff / Stave",                 def: "Five horizontal lines on which music notation is written. Notes sit on or between the lines." },
+    { term: "Barline",                       def: "A vertical line drawn across the staff that separates music into bars (measures)." },
+    { term: "Double Barline",                def: "Two vertical lines at the end of a staff. Indicates the conclusion of a piece or a major section." },
+    { term: "Treble Clef",                   def: "Also called the G Clef. Curls around the second line (G). Used for higher-pitched instruments like the clarinet." },
+    { term: "Bass Clef",                     def: "Also called the F Clef. Two dots straddle the fourth line (F). Used for lower-pitched instruments." },
+    { term: "Time Signature — Top Number",   def: "Tells you how many beats are in each bar. E.g., a '4' means four beats per measure." },
+    { term: "Time Signature — Bottom Number",def: "Tells you the type (value) of each beat. A '4' means each beat is a quarter note; '8' means an eighth note." },
+  ],
+  "Anatomy of a Note": [
+    { term: "Note Head", def: "The oval-shaped part of a note that indicates pitch by its position on the staff, and duration by whether it is open or filled." },
+    { term: "Stem",      def: "A thin vertical line attached to the note head. It can point up or down and helps with readability on the staff." },
+    { term: "Flag",      def: "A curved tail attached to the top of a stem. Each additional flag halves the duration (e.g., eighth note has 1 flag, sixteenth has 2)." },
+    { term: "Beam",      def: "A thick horizontal line connecting the stems of two or more short notes (eighth or shorter) as a visual grouping aid." },
+  ],
+  "Note Values (US)": [
+    { term: "Whole Note",             def: "An open oval with no stem. Lasts 4 beats — the longest common note value." },
+    { term: "Half Note",              def: "An open oval with a stem. Lasts 2 beats (half of a whole note)." },
+    { term: "Quarter Note",           def: "A filled oval with a stem. Lasts 1 beat — the most common unit of pulse." },
+    { term: "Eighth Note",            def: "A filled oval with a stem and 1 flag. Lasts ½ beat (half of a quarter note)." },
+    { term: "Joined Eighth Notes",    def: "Two eighth notes beamed together. Combined they last 1 beat (½ + ½ = 1)." },
+    { term: "Sixteenth Note",         def: "A filled oval with a stem and 2 flags. Lasts ¼ beat — four fit in one beat." },
+    { term: "Joined Sixteenth Notes", def: "Four sixteenth notes beamed together. Combined they last 1 beat (¼ + ¼ + ¼ + ¼ = 1)." },
+  ],
+  "Rest Values (US)": [
+    { term: "Whole Note Rest",    def: "A filled rectangle hanging below the fourth line. Silence for 4 beats." },
+    { term: "Half Note Rest",     def: "A filled rectangle sitting on top of the third line. Silence for 2 beats." },
+    { term: "Quarter Note Rest",  def: "A squiggly symbol (𝄽). Silence for 1 beat." },
+    { term: "Eighth Note Rest",   def: "A slash with a single flag-like curve (𝄾). Silence for ½ beat." },
+    { term: "Sixteenth Note Rest",def: "A slash with two flag-like curves (𝄿). Silence for ¼ beat." },
+  ],
+};
+
+let mode      = 'study';
+let deckName  = Object.keys(DECKS)[0];
+let deck      = [];
+let index     = 0;
+let isFlipped = false;
+
+let quizIndex    = 0;
+let quizScore    = 0;
+let quizTotal    = 0;
+let quizAnswered = false;
+
+function init() {
+  const sel = document.getElementById('deckSelect');
+  Object.keys(DECKS).forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = opt.textContent = name;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', e => loadDeck(e.target.value));
+  loadDeck(deckName);
+}
+
+function loadDeck(name) {
+  deckName = name;
+  deck = [...DECKS[name]];
+  index = 0;
+  renderStudyCard(true);
+  resetQuizState();
+  if (mode === 'quiz') renderQuizCard();
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btnStudy').classList.toggle('active', m === 'study');
+  document.getElementById('btnQuiz').classList.toggle('active', m === 'quiz');
+  document.getElementById('studyArea').classList.toggle('hidden', m !== 'study');
+  document.getElementById('quizArea').classList.toggle('active', m === 'quiz');
+  document.getElementById('keyboardHints').style.display = m === 'study' ? '' : 'none';
+  if (m === 'quiz') { resetQuizState(); renderQuizCard(); }
+  else renderStudyCard(false);
+}
+
+function renderStudyCard(animate) {
+  const card = document.getElementById('card');
+  if (isFlipped) { card.classList.remove('flipped'); isFlipped = false; }
+  const data = deck[index];
+  document.getElementById('cardFront').textContent = data.term;
+  document.getElementById('cardBack').textContent  = data.def;
+  updateCounter();
+  if (animate) {
+    const scene = document.getElementById('cardScene');
+    scene.classList.remove('card-enter');
+    void scene.offsetWidth;
+    scene.classList.add('card-enter');
+  }
+}
+
+function flipCard() {
+  isFlipped = !isFlipped;
+  document.getElementById('card').classList.toggle('flipped', isFlipped);
+}
+
+function nextCard() { index = (index + 1) % deck.length; renderStudyCard(true); }
+function prevCard() { index = (index - 1 + deck.length) % deck.length; renderStudyCard(true); }
+
+function shuffleDeck() {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  index = 0;
+  renderStudyCard(true);
+}
+
+function resetDeck() { deck = [...DECKS[deckName]]; index = 0; renderStudyCard(true); }
+
+function updateCounter() {
+  document.getElementById('counter').textContent = `Card ${index + 1} of ${deck.length}`;
+  document.getElementById('progressFill').style.width = ((index + 1) / deck.length * 100) + '%';
+}
+
+function resetQuizState() {
+  quizIndex = quizScore = quizTotal = 0;
+  quizAnswered = false;
+  deck = shuffleArray([...DECKS[deckName]]);
+  document.getElementById('quizComplete').classList.remove('show');
+  document.getElementById('quizScore').style.display    = '';
+  document.getElementById('quizQuestion').style.display = '';
+  document.getElementById('quizOptions').style.display  = '';
+  document.getElementById('btnQuizNext').disabled = true;
+  document.getElementById('quizFeedback').textContent = '';
+  document.getElementById('quizFeedback').className = 'quiz-feedback';
+  updateQuizScore();
+}
+
+function resetQuiz() { resetQuizState(); renderQuizCard(); }
+
+function renderQuizCard() {
+  if (quizIndex >= deck.length) { showQuizComplete(); return; }
+  quizAnswered = false;
+  document.getElementById('btnQuizNext').disabled = true;
+  document.getElementById('quizFeedback').textContent = '';
+  document.getElementById('quizFeedback').className = 'quiz-feedback';
+
+  const correct = deck[quizIndex];
+  const wrongs  = shuffleArray(deck.filter((_, i) => i !== quizIndex)).slice(0, 3);
+  const options = shuffleArray([correct, ...wrongs]);
+
+  document.getElementById('quizQuestionText').textContent = correct.term;
+  document.getElementById('counter').textContent = `Card ${quizIndex + 1} of ${deck.length}`;
+  document.getElementById('progressFill').style.width = ((quizIndex + 1) / deck.length * 100) + '%';
+
+  const container = document.getElementById('quizOptions');
+  container.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className   = 'quiz-option';
+    btn.textContent = opt.def;
+    btn.addEventListener('click', () => handleQuizAnswer(btn, opt === correct));
+    container.appendChild(btn);
+  });
+}
+
+function handleQuizAnswer(btn, isCorrect) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+  quizTotal++;
+  const feedback = document.getElementById('quizFeedback');
+  document.querySelectorAll('.quiz-option').forEach(b => { b.disabled = true; });
+  if (isCorrect) {
+    btn.classList.add('correct');
+    quizScore++;
+    feedback.textContent = '✓ Correct!';
+    feedback.className = 'quiz-feedback correct';
+  } else {
+    btn.classList.add('wrong');
+    feedback.textContent = '✗ Incorrect — the highlighted answer is right.';
+    feedback.className = 'quiz-feedback wrong';
+    document.querySelectorAll('.quiz-option').forEach(b => {
+      if (b.textContent === deck[quizIndex].def) b.classList.add('correct');
+    });
+  }
+  updateQuizScore();
+  document.getElementById('btnQuizNext').disabled = false;
+}
+
+function nextQuizCard() { quizIndex++; renderQuizCard(); }
+function updateQuizScore() { document.getElementById('quizScore').textContent = `Score: ${quizScore} / ${quizTotal}`; }
+
+function showQuizComplete() {
+  document.getElementById('quizComplete').classList.add('show');
+  document.getElementById('quizScore').style.display    = 'none';
+  document.getElementById('quizQuestion').style.display = 'none';
+  document.getElementById('quizOptions').style.display  = 'none';
+  document.getElementById('btnQuizNext').disabled = true;
+  const pct = quizTotal > 0 ? Math.round(quizScore / quizTotal * 100) : 0;
+  document.getElementById('quizCompleteMsg').textContent =
+    `You scored ${quizScore} out of ${quizTotal} (${pct}%). Nice work!`;
+}
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+document.addEventListener('keydown', e => {
+  if (mode !== 'study') return;
+  if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipCard(); }
+  else if (e.key === 'ArrowRight') nextCard();
+  else if (e.key === 'ArrowLeft')  prevCard();
+  else if (e.key === 's' || e.key === 'S') shuffleDeck();
+});
+
+init();
+</script>
+</body>
+</html>
